@@ -92,4 +92,46 @@ class StokRepository {
     final db = await _database;
     await _store.delete(db);
   }
+
+  /// Modul 10 Tugas 1: Menambah 1 unit stok pada gudang aktif dari hasil pindai kode barang.
+  /// Format kode mendukung `KODE;Nama Barang` (contoh: `B-1024;Sepatu Lari Pria`) atau kode tunggal.
+  Future<Stok> tambahSatuDariPindai(
+    String kodeAtauBaris,
+    String kodeGudang,
+  ) async {
+    final bagian = kodeAtauBaris.split(';');
+    final kodeBarang = bagian[0].trim().toUpperCase();
+    if (kodeBarang.isEmpty) {
+      throw ArgumentError('Kode barang hasil pindai kosong');
+    }
+    final namaBarang = bagian.length > 1 && bagian[1].trim().isNotEmpty
+        ? bagian[1].trim()
+        : 'Barang $kodeBarang';
+
+    final daftar = await ambilSemua(kodeGudang: kodeGudang);
+    for (final item in daftar) {
+      if (item.kodeBarang.toUpperCase() == kodeBarang) {
+        final diperbarui = item.salinDengan(jumlah: item.jumlah + 1);
+        await perbarui(diperbarui);
+        return diperbarui;
+      }
+    }
+
+    final stokBaru = Stok(
+      kodeBarang: kodeBarang,
+      namaBarang: namaBarang,
+      kodeGudang: kodeGudang,
+      jumlah: 1,
+      diperbaruiPada: DateTime.now(),
+    );
+    final idBaru = await simpan(stokBaru);
+    return Stok(
+      id: idBaru,
+      kodeBarang: stokBaru.kodeBarang,
+      namaBarang: stokBaru.namaBarang,
+      kodeGudang: stokBaru.kodeGudang,
+      jumlah: stokBaru.jumlah,
+      diperbaruiPada: stokBaru.diperbaruiPada,
+    );
+  }
 }

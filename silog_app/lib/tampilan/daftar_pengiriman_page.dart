@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../data/data_contoh.dart';
+import '../data/pengiriman_repository.dart';
 import '../data/preferensi.dart';
 import '../main.dart';
 import '../model/pengiriman.dart';
@@ -7,6 +8,8 @@ import '../widget/kartu_pengiriman.dart';
 import 'detail_pengiriman_page.dart';
 import 'form_pengiriman_page.dart';
 import 'order_page.dart';
+import 'peta_armada_page.dart';
+import 'pindai_page.dart';
 import 'stok_page.dart';
 
 class DaftarPengirimanPage extends StatefulWidget {
@@ -17,6 +20,7 @@ class DaftarPengirimanPage extends StatefulWidget {
 }
 
 class _DaftarPengirimanPageState extends State<DaftarPengirimanPage> {
+  final _repo = PengirimanRepository.instance;
   late List<Pengiriman> _daftar;
   String _filterStatus = 'Semua';
 
@@ -24,6 +28,17 @@ class _DaftarPengirimanPageState extends State<DaftarPengirimanPage> {
   void initState() {
     super.initState();
     _daftar = List<Pengiriman>.from(dataPengiriman);
+    _muatSimpananLokal();
+  }
+
+  Future<void> _muatSimpananLokal() async {
+    final lokal = await _repo.ambilSemua();
+    if (!mounted) return;
+    if (lokal.isNotEmpty) {
+      setState(() => _daftar = lokal);
+    } else {
+      await _repo.simpanSemua(_daftar);
+    }
   }
 
   List<Pengiriman> get _hasilSaring => _filterStatus == 'Semua'
@@ -43,6 +58,7 @@ class _DaftarPengirimanPageState extends State<DaftarPengirimanPage> {
 
     if (hasil != null) {
       setState(() => _daftar.insert(0, hasil));
+      await _repo.simpanSemua(_daftar);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -66,12 +82,17 @@ Future<void> _bukaDetail(Pengiriman item) async {
       setState(() {
         _daftar.removeWhere((p) => p.resi.trim() == resiDihapus.trim());
       });
+      await _repo.hapus(resiDihapus.trim());
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Pengiriman $resiDihapus berhasil dihapus'),
         ),
       );
+    } else if (mounted) {
+      // Segarkan tampilan dan pastikan perubahan tersimpan lokal
+      await _repo.simpan(item);
+      if (mounted) setState(() {});
     }
   }
 
@@ -118,6 +139,30 @@ Future<void> _bukaDetail(Pengiriman item) async {
                 context,
                 MaterialPageRoute(
                   builder: (_) => const OrderPage(),
+                ),
+              );
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.qr_code_scanner),
+            tooltip: 'Pindai Kode Barang',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const PindaiPage(),
+                ),
+              );
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.map_outlined),
+            tooltip: 'Peta Armada',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => PetaArmadaPage(daftarPengiriman: _daftar),
                 ),
               );
             },
